@@ -152,9 +152,6 @@ export class Block extends Phaser.Physics.Matter.Image implements IDestructible 
     // Spawn destruction particle burst
     this.spawnDestructionParticles();
 
-    // Spawn floating score popup +500
-    spawnScorePopup(this.scene, this.x, this.y, 500);
-
     if (this.crackOverlay) {
       this.crackOverlay.destroy();
       this.crackOverlay = null;

@@ -91,6 +91,13 @@ export class GameScene extends Phaser.Scene {
       }
     });
 
+    // Listen for HUD Launch Bird event
+    this.events.on('launch_bird', () => {
+      if (!this.isGameOver && this.slingshot) {
+        this.slingshot.launchCurrentBird();
+      }
+    });
+
     // Slingshot setup
     const slingPos = this.levelData.slingshotPos;
     this.slingshot = new Slingshot(this, slingPos.x, slingPos.y, {
@@ -104,13 +111,20 @@ export class GameScene extends Phaser.Scene {
     // Spawn bird queue line up
     this.loadNextBird();
 
-    // Global tap for bird ability during flight
+    // Global pointer listeners for battlefield camera panning & bird ability
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.isDown && !this.slingshot.isDragging && (!this.currentBird || this.currentBird.birdState !== 'AIRBORNE')) {
+        const dx = pointer.prevPosition.x - pointer.x;
+        this.cameras.main.scrollX = Phaser.Math.Clamp(this.cameras.main.scrollX + dx, 0, 1120);
+      }
+    });
+
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       // Don't trigger ability if user is dragging slingshot or bird is on sling
       if (this.slingshot.isDragging) return;
       if (this.currentBird && this.currentBird.birdState === 'ON_SLING') return;
 
-      if (this.currentBird && this.currentBird.birdState === 'AIRBORNE') {
+      if (this.currentBird && (this.currentBird.birdState === 'AIRBORNE' || this.currentBird.birdState === 'ABILITY_USED')) {
         const used = this.currentBird.activateAbility();
         if (used) {
           SoundManager.playAbility(this.currentBird.birdType);
@@ -148,6 +162,11 @@ export class GameScene extends Phaser.Scene {
 
   private loadNextBird(): void {
     if (this.isGameOver) return;
+
+    if (this.flightTimeoutEvent) {
+      this.flightTimeoutEvent.remove();
+      this.flightTimeoutEvent = null;
+    }
 
     // Clear queue sprites
     this.waitingBirdSprites.forEach((s) => s.destroy());
@@ -193,15 +212,29 @@ export class GameScene extends Phaser.Scene {
       if (this.currentBird.birdState === 'AIRBORNE' || this.currentBird.birdState === 'ABILITY_USED') {
         this.cameras.main.startFollow(this.currentBird, false, 0.1, 0.1);
 
-        // Check if bird or physics objects have settled or gone out of bounds
-        const body = this.currentBird.body;
-        if (body) {
+        // Safety 10-second max flight timer
+        if (!this.flightTimeoutEvent) {
+          this.flightTimeoutEvent = this.time.delayedCall(10000, () => {
+            if (!this.isSettling && !this.isGameOver) {
+              this.resolveTurn();
+            }
+          });
+        }
+
+        // Handle destroyed or missing body (e.g. Bomb bird exploded)
+        if (!this.currentBird.active || !this.currentBird.body) {
+          if (!this.isSettling && !this.isGameOver) {
+            this.resolveTurn();
+          }
+        } else {
+          // Check if bird or physics objects have settled or gone out of bounds
+          const body = this.currentBird.body;
           const vel = Math.hypot(body.velocity.x, body.velocity.y);
           const pos = body.position;
 
-          if (pos.x > 2350 || pos.x < -100 || pos.y > 680 || (vel < 0.25 && pos.x > this.levelData.slingshotPos.x + 100)) {
+          if (pos.x > 2350 || pos.x < -100 || pos.y > 680 || vel < 0.25) {
             this.settleTimer += delta;
-            if (this.settleTimer > 1500 && !this.isSettling) {
+            if (this.settleTimer > 1000 && !this.isSettling) {
               this.resolveTurn();
             }
           } else {
@@ -253,6 +286,15 @@ export class GameScene extends Phaser.Scene {
     if (this.isSettling || this.isGameOver) return;
     this.isSettling = true;
     this.cameras.main.stopFollow();
+
+    if (this.currentBird) {
+      this.currentBird.birdState = 'SETTLED';
+    }
+
+    if (this.flightTimeoutEvent) {
+      this.flightTimeoutEvent.remove();
+      this.flightTimeoutEvent = null;
+    }
 
     // Delay 1.0s to let physical structures settle
     this.time.delayedCall(1000, () => {

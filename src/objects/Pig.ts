@@ -101,9 +101,6 @@ export class Pig extends Phaser.Physics.Matter.Image implements IDestructible {
     // Spawn green smoke explosion particle burst
     this.spawnDefeatParticles();
 
-    // Spawn floating score popup (+1000, +3000, +5000)
-    spawnScorePopup(this.scene, this.x, this.y, this.scoreValue);
-
     this.destroy();
   }
 

@@ -113,6 +113,49 @@ export class HUD {
       this.scene.events.emit('pause_game');
     });
     this.container.add(pauseBtn);
+
+    // Launch Button
+    const launchBtn = this.scene.add.container(width - 250, 46);
+    const launchBg = this.scene.add.graphics();
+    launchBg.fillStyle(0x388e3c, 0.95);
+    launchBg.fillRoundedRect(-45, -18, 90, 36, 18);
+    launchBg.lineStyle(2, 0xffffff, 1);
+    launchBg.strokeRoundedRect(-45, -18, 90, 36, 18);
+
+    const launchText = this.scene.add
+      .text(0, 0, 'LAUNCH 🚀', {
+        fontFamily: 'sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5);
+
+    launchBtn.add([launchBg, launchText]);
+    launchBtn.setSize(90, 36);
+    launchBtn.setInteractive({ useHandCursor: true });
+
+    launchBtn.on('pointerdown', () => {
+      SoundManager.playClick();
+      this.scene.events.emit('launch_bird');
+    });
+    this.container.add(launchBtn);
+
+    // Bottom Controls Hint Banner
+    const hintBg = this.scene.add.graphics();
+    hintBg.fillStyle(0x000000, 0.45);
+    hintBg.fillRoundedRect(width / 2 - 260, 680, 520, 30, 15);
+    this.container.add(hintBg);
+
+    const hintText = this.scene.add
+      .text(width / 2, 695, 'DRAG SLINGSHOT TO AIM & RELEASE  •  OR ARROW KEYS + SPACEBAR', {
+        fontFamily: 'sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#ffca28',
+      })
+      .setOrigin(0.5);
+    this.container.add(hintText);
   }
 
   public setLevelTitle(title: string): void {

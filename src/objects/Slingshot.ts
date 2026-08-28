@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import Matter from 'matter-js';
 import { Bird } from './Bird';
 import { TrajectoryPredictor } from '../physics/TrajectoryPredictor';
 
@@ -47,6 +48,8 @@ export class Slingshot {
     }
   };
 
+  private keyboardPullOffset: Phaser.Math.Vector2 = new Phaser.Math.Vector2(0, 0);
+
   constructor(scene: Phaser.Scene, x: number, y: number, config: SlingshotConfig = {}) {
     this.scene = scene;
     this.x = x;
@@ -60,10 +63,14 @@ export class Slingshot {
     this.leftFork = new Phaser.Math.Vector2(x - 15, y - 45);
     this.rightFork = new Phaser.Math.Vector2(x + 15, y - 45);
 
-    // Dedicated interactive hit zone centered at slingshot rest position (x, y - 35) with size 120x120
-    this.hitZone = scene.add.zone(this.restPosition.x, this.restPosition.y, 120, 120);
-    this.hitZone.setInteractive({ useHandCursor: true, draggable: false });
+    // Dedicated interactive hit zone centered at slingshot rest position with size 160x160
+    this.hitZone = scene.add.zone(this.restPosition.x, this.restPosition.y, 160, 160);
+    this.hitZone.setInteractive();
     this.hitZone.setDepth(15);
+
+    if (scene.input && scene.input.setDraggable) {
+      scene.input.setDraggable(this.hitZone);
+    }
 
     // 1. Back band graphics (rendered behind bird)
     this.bandGraphicsBack = scene.add.graphics();
@@ -95,6 +102,7 @@ export class Slingshot {
    */
   public loadBird(bird: Bird): void {
     this.currentBird = bird;
+    this.keyboardPullOffset.set(0, 0);
     bird.birdState = 'ON_SLING';
     bird.setStatic(true);
     bird.setPosition(this.restPosition.x, this.restPosition.y);
@@ -102,16 +110,18 @@ export class Slingshot {
     bird.setVisible(true);
     bird.setAlpha(1);
     if (bird.body) {
+      (bird.body as any).isSleeping = false;
+      Matter.Sleeping.set(bird.body as any, false);
       bird.setVelocity(0, 0);
       bird.setAngularVelocity(0);
     }
     this.pouchPosition.copy(this.restPosition);
 
-    bird.setInteractive({ useHandCursor: true, draggable: false });
-    bird.on('pointerdown', this.onPointerDown);
-    bird.on('pointermove', this.onPointerMove);
-    bird.on('pointerup', this.onPointerUp);
-    bird.on('pointerupoutside', this.onPointerUp);
+    bird.setInteractive();
+    if (this.scene.input && this.scene.input.setDraggable) {
+      this.scene.input.setDraggable(bird);
+    }
+
     bird.on('pointerover', () => {
       if (!this.isDragging && this.currentBird?.birdState === 'ON_SLING') {
         this.setCursorStyle('pointer');
@@ -144,16 +154,31 @@ export class Slingshot {
   }
 
   private setupInputListeners(): void {
-    // Listen to pointerdown, pointermove, pointerup, and pointerupoutside on scene.input AND on the hit zone
+    // Global pointer listeners on scene input
     this.scene.input.on('pointerdown', this.onPointerDown);
     this.scene.input.on('pointermove', this.onPointerMove);
     this.scene.input.on('pointerup', this.onPointerUp);
     this.scene.input.on('pointerupoutside', this.onPointerUp);
 
-    this.hitZone.on('pointerdown', this.onPointerDown);
-    this.hitZone.on('pointermove', this.onPointerMove);
-    this.hitZone.on('pointerup', this.onPointerUp);
-    this.hitZone.on('pointerupoutside', this.onPointerUp);
+    const onDragStart = (pointer: Phaser.Input.Pointer) => {
+      this.tryStartDrag(pointer);
+    };
+
+    const onDrag = (pointer: Phaser.Input.Pointer) => {
+      if (this.isDragging && this.currentBird && this.currentBird.birdState === 'ON_SLING') {
+        this.updatePouchFromPointer(pointer.worldX, pointer.worldY);
+      }
+    };
+
+    const onDragEnd = () => {
+      if (this.isDragging) {
+        this.releaseAndLaunch();
+      }
+    };
+
+    this.hitZone.on('dragstart', onDragStart);
+    this.hitZone.on('drag', onDrag);
+    this.hitZone.on('dragend', onDragEnd);
 
     this.hitZone.on('pointerover', () => {
       if (!this.isDragging && this.currentBird && this.currentBird.birdState === 'ON_SLING') {
@@ -166,6 +191,50 @@ export class Slingshot {
         this.setCursorStyle('default');
       }
     });
+
+    // Keyboard Controls (Arrow keys to pull/aim, Spacebar/Enter to launch)
+    if (this.scene.input && this.scene.input.keyboard) {
+      const keys = this.scene.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,SPACE,ENTER');
+      (keys as any).LEFT?.on('down', () => this.adjustPullKeyboard(-15, 5));
+      (keys as any).DOWN?.on('down', () => this.adjustPullKeyboard(-10, 15));
+      (keys as any).RIGHT?.on('down', () => this.adjustPullKeyboard(15, -5));
+      (keys as any).UP?.on('down', () => this.adjustPullKeyboard(10, -15));
+      (keys as any).SPACE?.on('down', () => this.launchCurrentBird());
+      (keys as any).ENTER?.on('down', () => this.launchCurrentBird());
+    }
+  }
+
+  private adjustPullKeyboard(dx: number, dy: number): void {
+    if (!this.currentBird || this.currentBird.birdState !== 'ON_SLING') return;
+
+    if (this.keyboardPullOffset.length() === 0) {
+      this.keyboardPullOffset.set(-45, 15);
+    } else {
+      this.keyboardPullOffset.x += dx;
+      this.keyboardPullOffset.y += dy;
+    }
+
+    if (this.keyboardPullOffset.length() > this.maxPullDistance) {
+      this.keyboardPullOffset.normalize().scale(this.maxPullDistance);
+    }
+
+    this.isDragging = true;
+    this.setCursorStyle('grabbing');
+    this.updatePouchFromPointer(this.restPosition.x + this.keyboardPullOffset.x, this.restPosition.y + this.keyboardPullOffset.y);
+  }
+
+  public launchCurrentBird(): void {
+    if (this.currentBird && this.currentBird.birdState === 'ON_SLING') {
+      if (!this.isDragging || this.keyboardPullOffset.length() === 0) {
+        this.keyboardPullOffset.set(-65, 20);
+        this.isDragging = true;
+        this.updatePouchFromPointer(this.restPosition.x + this.keyboardPullOffset.x, this.restPosition.y + this.keyboardPullOffset.y);
+      }
+      this.releaseAndLaunch();
+      this.keyboardPullOffset.set(0, 0);
+    } else if (this.currentBird && (this.currentBird.birdState === 'AIRBORNE' || this.currentBird.birdState === 'ABILITY_USED')) {
+      this.triggerCurrentBirdAbility();
+    }
   }
 
   private setCursorStyle(style: string): void {
@@ -178,9 +247,10 @@ export class Slingshot {
     if (this.isDragging) return;
     if (!this.currentBird || this.currentBird.birdState !== 'ON_SLING') return;
 
-    // Allow starting drag whenever pointerdown is on the hit zone, on the bird, or within 85px radius of restPosition
-    const dist = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, this.restPosition.x, this.restPosition.y);
-    if (dist <= 85) {
+    // Allow starting drag whenever pointer is within 140px of restPosition
+    const distWorld = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, this.restPosition.x, this.restPosition.y);
+
+    if (distWorld <= 140) {
       this.isDragging = true;
       this.setCursorStyle('grabbing');
       this.updatePouchFromPointer(pointer.worldX, pointer.worldY);
@@ -220,6 +290,18 @@ export class Slingshot {
     this.setCursorStyle('default');
 
     const pullVector = new Phaser.Math.Vector2(this.pouchPosition.x - this.restPosition.x, this.pouchPosition.y - this.restPosition.y);
+
+    // If pull distance is tiny (< 8px), reset pouch position instead of micro-launching
+    if (pullVector.length() < 8) {
+      this.pouchPosition.copy(this.restPosition);
+      if (this.currentBird) {
+        this.currentBird.setPosition(this.restPosition.x, this.restPosition.y);
+        this.currentBird.setRotation(0);
+      }
+      this.drawRubberBands();
+      this.trajectoryPredictor.clearPreview();
+      return;
+    }
 
     // Calculate launch impulse (opposite of pull vector)
     const launchVx = -pullVector.x * this.launchSpeedMultiplier;

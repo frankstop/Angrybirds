@@ -46,8 +46,18 @@ export abstract class Bird extends Phaser.Physics.Matter.Image implements IBirdI
    */
   public launch(velocity: Phaser.Math.Vector2 | { x: number; y: number }): void {
     this.birdState = 'AIRBORNE';
-    this.setStatic(false);
-    this.setVelocity(velocity.x, velocity.y);
+    if (this.body) {
+      const b = this.body as any;
+      b.isSleeping = false;
+      Matter.Sleeping.set(b, false);
+      this.setIgnoreGravity(false);
+      this.setSensor(false);
+      this.setStatic(false);
+      this.setMass(this.baseMass);
+      Matter.Body.setVelocity(b, { x: velocity.x, y: velocity.y });
+      this.setVelocity(velocity.x, velocity.y);
+      this.setAngularVelocity(0);
+    }
   }
 
   /**
