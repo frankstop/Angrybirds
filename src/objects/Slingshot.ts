@@ -77,6 +77,12 @@ export class Slingshot {
     bird.setStatic(true);
     bird.setPosition(this.restPosition.x, this.restPosition.y);
     bird.setRotation(0);
+    bird.setVisible(true);
+    bird.setAlpha(1);
+    if (bird.body) {
+      bird.setVelocity(0, 0);
+      bird.setAngularVelocity(0);
+    }
     this.pouchPosition.copy(this.restPosition);
     this.drawRubberBands();
   }
@@ -108,17 +114,17 @@ export class Slingshot {
 
       // Check if tapping pouch/bird to start drag
       if (this.currentBird && this.currentBird.birdState === 'ON_SLING') {
-        const dist = Phaser.Math.Distance.Between(pointer.x, pointer.y, this.restPosition.x, this.restPosition.y);
+        const dist = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, this.restPosition.x, this.restPosition.y);
         if (dist <= 60) {
           this.isDragging = true;
-          this.updatePouchFromPointer(pointer.x, pointer.y);
+          this.updatePouchFromPointer(pointer.worldX, pointer.worldY);
         }
       }
     });
 
     this.scene.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (this.isDragging && this.currentBird && this.currentBird.birdState === 'ON_SLING') {
-        this.updatePouchFromPointer(pointer.x, pointer.y);
+        this.updatePouchFromPointer(pointer.worldX, pointer.worldY);
       }
     });
 

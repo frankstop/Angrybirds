@@ -22,6 +22,7 @@ export class AssetGenerator {
     this.generatePigSmall(scene);
     this.generatePigMedium(scene);
     this.generatePigHelmet(scene);
+    this.generatePigKing(scene);
 
     // Materials / Destructibles
     this.generateBlockGlass(scene);
@@ -44,10 +45,11 @@ export class AssetGenerator {
     this.generateUIPanel(scene);
     this.generateUILogo(scene);
 
-    // Parallax Backgrounds
+    // Parallax Backgrounds & Ground
     this.generateBackgroundSky(scene);
-    this.generateBackgroundHills(scene);
-    this.generateBackgroundGrass(scene);
+    this.generateBackgroundHillsBack(scene);
+    this.generateBackgroundHillsFront(scene);
+    this.generateGround(scene);
   }
 
   private static createCanvas(width: number, height: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
@@ -279,6 +281,7 @@ export class AssetGenerator {
     ctx.fill();
 
     this.addCanvasTexture(scene, 'bird_blue', canvas);
+    this.addCanvasTexture(scene, 'bird_blues', canvas);
   }
 
   private static generateBirdChuck(scene: Phaser.Scene): void {
@@ -593,6 +596,7 @@ export class AssetGenerator {
     ctx.fill();
 
     this.addCanvasTexture(scene, 'egg', canvas);
+    this.addCanvasTexture(scene, 'egg_matilda', canvas);
   }
 
   // ==========================================
@@ -735,6 +739,41 @@ export class AssetGenerator {
     ctx.stroke();
 
     this.addCanvasTexture(scene, 'pig_helmet', canvas);
+  }
+
+  private static generatePigKing(scene: Phaser.Scene): void {
+    const { canvas, ctx } = this.createCanvas(64, 64);
+    const cx = 32;
+    const cy = 36;
+    const r = 24;
+
+    this.drawPigBase(ctx, cx, cy, r);
+
+    // Crown on Top
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#854d0e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, cy - r + 4);
+    ctx.lineTo(cx - 22, cy - r - 12);
+    ctx.lineTo(cx - 10, cy - r - 4);
+    ctx.lineTo(cx, cy - r - 16);
+    ctx.lineTo(cx + 10, cy - r - 4);
+    ctx.lineTo(cx + 22, cy - r - 12);
+    ctx.lineTo(cx + 18, cy - r + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Jewels on Crown
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(cx, cy - r - 8, 3, 0, Math.PI * 2);
+    ctx.arc(cx - 14, cy - r - 5, 2.5, 0, Math.PI * 2);
+    ctx.arc(cx + 14, cy - r - 5, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    this.addCanvasTexture(scene, 'pig_king', canvas);
   }
 
   // ==========================================
@@ -1294,6 +1333,7 @@ export class AssetGenerator {
     {
       const { canvas, ctx } = this.createCanvas(48, 48);
       drawStar(ctx, 24, 24, 20, '#52525b', '#27272a');
+      this.addCanvasTexture(scene, 'star_empty', canvas);
       this.addCanvasTexture(scene, 'ui_star_empty', canvas);
     }
 
@@ -1313,6 +1353,7 @@ export class AssetGenerator {
       ctx.arc(20, 16, 2.5, 0, Math.PI * 2);
       ctx.fill();
 
+      this.addCanvasTexture(scene, 'star_gold', canvas);
       this.addCanvasTexture(scene, 'ui_star_full', canvas);
     }
   }
@@ -1348,6 +1389,7 @@ export class AssetGenerator {
     ctx.fill();
     ctx.fillRect(22.5, 31, 3, 6);
 
+    this.addCanvasTexture(scene, 'lock_icon', canvas);
     this.addCanvasTexture(scene, 'ui_lock', canvas);
   }
 
@@ -1417,6 +1459,7 @@ export class AssetGenerator {
     ctx.fillStyle = '#ffffff';
     ctx.fillText('PHYSICS ADVENTURE', 210, 95);
 
+    this.addCanvasTexture(scene, 'logo_happy_birds', canvas);
     this.addCanvasTexture(scene, 'ui_logo', canvas);
   }
 
@@ -1464,75 +1507,112 @@ export class AssetGenerator {
     this.addCanvasTexture(scene, 'bg_sky', canvas);
   }
 
-  private static generateBackgroundHills(scene: Phaser.Scene): void {
+  private static generateBackgroundHillsBack(scene: Phaser.Scene): void {
     const { canvas, ctx } = this.createCanvas(1280, 400);
 
-    // Distant Back Hills
+    // Distant Back Hills (tileable 1280x400)
     ctx.fillStyle = '#86efac';
     ctx.beginPath();
     ctx.moveTo(0, 400);
-    ctx.quadraticCurveTo(300, 200, 650, 320);
-    ctx.quadraticCurveTo(950, 180, 1280, 400);
+    for (let x = 0; x <= 1280; x += 10) {
+      const y = 220 + 40 * Math.sin((x / 1280) * Math.PI * 2) + 25 * Math.sin((x / 1280) * Math.PI * 4);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(1280, 400);
     ctx.closePath();
     ctx.fill();
 
-    // Midground Hills
+    // Midground layer wave
     ctx.fillStyle = '#4ade80';
     ctx.beginPath();
     ctx.moveTo(0, 400);
-    ctx.quadraticCurveTo(200, 280, 500, 360);
-    ctx.quadraticCurveTo(800, 220, 1280, 320);
+    for (let x = 0; x <= 1280; x += 10) {
+      const y = 260 + 35 * Math.sin((x / 1280) * Math.PI * 4 + 1.2) + 20 * Math.sin((x / 1280) * Math.PI * 2);
+      ctx.lineTo(x, y);
+    }
     ctx.lineTo(1280, 400);
     ctx.closePath();
     ctx.fill();
 
-    // Foreground Rolling Hills
-    ctx.fillStyle = '#22c55e';
-    ctx.beginPath();
-    ctx.moveTo(0, 400);
-    ctx.quadraticCurveTo(400, 240, 850, 380);
-    ctx.quadraticCurveTo(1100, 300, 1280, 350);
-    ctx.lineTo(1280, 400);
-    ctx.closePath();
-    ctx.fill();
-
+    this.addCanvasTexture(scene, 'bg_hills_back', canvas);
     this.addCanvasTexture(scene, 'bg_hills', canvas);
   }
 
-  private static generateBackgroundGrass(scene: Phaser.Scene): void {
-    const { canvas, ctx } = this.createCanvas(1280, 120);
+  private static generateBackgroundHillsFront(scene: Phaser.Scene): void {
+    const { canvas, ctx } = this.createCanvas(1280, 300);
 
-    // Soil Ground Base
-    const dirtGrad = ctx.createLinearGradient(0, 30, 0, 120);
+    // Foreground Rolling Hills (tileable 1280x300)
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.moveTo(0, 300);
+    for (let x = 0; x <= 1280; x += 10) {
+      const y = 140 + 40 * Math.sin((x / 1280) * Math.PI * 2) + 25 * Math.cos((x / 1280) * Math.PI * 4);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(1280, 300);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle top curve highlight
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath();
+    ctx.moveTo(0, 300);
+    for (let x = 0; x <= 1280; x += 10) {
+      const y = 165 + 30 * Math.sin((x / 1280) * Math.PI * 2 + 0.4) + 15 * Math.cos((x / 1280) * Math.PI * 4);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(1280, 300);
+    ctx.closePath();
+    ctx.fill();
+
+    this.addCanvasTexture(scene, 'bg_hills_front', canvas);
+  }
+
+  private static generateGround(scene: Phaser.Scene): void {
+    const { canvas, ctx } = this.createCanvas(1280, 100);
+
+    // Soil Ground Base (y=20 to y=100)
+    const dirtGrad = ctx.createLinearGradient(0, 20, 0, 100);
     dirtGrad.addColorStop(0, '#78350f');
     dirtGrad.addColorStop(0.5, '#451a03');
     dirtGrad.addColorStop(1, '#1c1917');
 
     ctx.fillStyle = dirtGrad;
-    ctx.fillRect(0, 30, 1280, 90);
+    ctx.fillRect(0, 20, 1280, 80);
 
-    // Dirt Texture Pebbles
+    // Dirt Texture Pebbles (deterministic pattern so x=0 matches x=1280)
     ctx.fillStyle = '#a16207';
-    for (let i = 0; i < 150; i++) {
-      const rx = Math.random() * 1280;
-      const ry = 35 + Math.random() * 80;
-      ctx.fillRect(rx, ry, 3, 3);
+    for (let i = 0; i < 180; i++) {
+      const rx = (i * 37 + Math.sin(i * 0.5) * 50) % 1280;
+      const ry = 25 + ((i * 19) % 70);
+      ctx.fillRect((rx + 1280) % 1280, ry, 3, 3);
     }
 
-    // Top Grass Layer
-    ctx.fillStyle = '#15803d';
-    ctx.fillRect(0, 15, 1280, 20);
+    ctx.fillStyle = '#d97706';
+    for (let i = 0; i < 90; i++) {
+      const rx = (i * 73 + Math.cos(i * 0.5) * 40) % 1280;
+      const ry = 30 + ((i * 23) % 65);
+      ctx.fillRect((rx + 1280) % 1280, ry, 2, 2);
+    }
 
+    // Top Grass Base Strip (y=12 to y=25)
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(0, 12, 1280, 15);
+
+    // Grass blades along top edge (y=0 to y=15)
     ctx.fillStyle = '#22c55e';
-    for (let x = 0; x < 1280; x += 10) {
+    const bladeSpacing = 8;
+    for (let x = 0; x < 1280; x += bladeSpacing) {
+      const bladeHeight = 12 + Math.sin((x / 1280) * Math.PI * 32) * 4;
       ctx.beginPath();
-      ctx.moveTo(x, 25);
-      ctx.lineTo(x + 5, 0);
-      ctx.lineTo(x + 10, 25);
+      ctx.moveTo(x, 15);
+      ctx.lineTo(x + bladeSpacing / 2, Math.max(0, 15 - bladeHeight));
+      ctx.lineTo(x + bladeSpacing, 15);
       ctx.closePath();
       ctx.fill();
     }
 
+    this.addCanvasTexture(scene, 'ground', canvas);
     this.addCanvasTexture(scene, 'bg_grass', canvas);
   }
 }
