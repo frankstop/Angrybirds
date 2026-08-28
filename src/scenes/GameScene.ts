@@ -106,8 +106,9 @@ export class GameScene extends Phaser.Scene {
 
     // Global tap for bird ability during flight
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      // Don't trigger if user is dragging slingshot
+      // Don't trigger ability if user is dragging slingshot or bird is on sling
       if (this.slingshot.isDragging) return;
+      if (this.currentBird && this.currentBird.birdState === 'ON_SLING') return;
 
       if (this.currentBird && this.currentBird.birdState === 'AIRBORNE') {
         const used = this.currentBird.activateAbility();
