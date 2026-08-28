@@ -14,16 +14,26 @@ export interface BlockConfig {
   restitution?: number;
 }
 
+export interface DestructionReward {
+  points: number;
+  x: number;
+  y: number;
+}
+
 export class Block extends Phaser.Physics.Matter.Image implements IDestructible {
   public material: MaterialType;
   public hp: number;
   public maxHp: number;
+  public scoreValue: number;
   public isTNT: boolean = false;
   public isExploded: boolean = false;
 
   private crackOverlay: Phaser.GameObjects.Graphics | null = null;
   private blockWidth: number;
   private blockHeight: number;
+  private destructionX: number;
+  private destructionY: number;
+  private destructionRewardClaimed: boolean = false;
 
   constructor(
     world: Phaser.Physics.Matter.World,
@@ -48,24 +58,62 @@ export class Block extends Phaser.Physics.Matter.Image implements IDestructible 
 
     const hp = maxHpMap[material];
 
-    super(world, x, y, textureKey, undefined, {
-      shape: config.shape === 'circle' ? { type: 'circle', radius: config.radius ?? width / 2 } : { type: 'rectangle', width, height },
-      friction: config.friction ?? 0.3,
-      restitution: config.restitution ?? 0.1,
-      density: config.density ?? (material === 'stone' ? 0.005 : material === 'wood' ? 0.002 : 0.001)
-    });
+    super(world, x, y, textureKey);
 
     this.material = material;
     this.maxHp = hp;
     this.hp = hp;
+    this.scoreValue = material === 'tnt' ? 500 : material === 'stone' ? 200 : material === 'wood' ? 100 : 50;
     this.isTNT = material === 'tnt';
     this.blockWidth = width;
     this.blockHeight = height;
+    this.destructionX = x;
+    this.destructionY = y;
 
     this.setDisplaySize(width, height);
 
+    const bodyOptions = {
+      friction: config.friction ?? 0.3,
+      restitution: config.restitution ?? 0.1,
+      density: config.density ?? (material === 'stone' ? 0.005 : material === 'wood' ? 0.002 : 0.001)
+    };
+
+    // setDisplaySize changes a Matter Game Object's scale and therefore also
+    // scales its body. Replace that temporary body afterward so the physics
+    // dimensions exactly match the level data instead of being scaled twice.
+    if (config.shape === 'circle') {
+      this.setCircle(config.radius ?? width / 2, bodyOptions);
+    } else {
+      this.setRectangle(width, height, bodyOptions);
+    }
+
     world.scene.add.existing(this);
     (this.body as any).gameObject = this;
+  }
+
+  /**
+   * Returns the score and preserved world position once, without relying on a
+   * Matter body that may already have been removed by Phaser's destroy().
+   */
+  public claimDestructionReward(): DestructionReward | null {
+    if (this.destructionRewardClaimed) return null;
+
+    this.captureDestructionPosition();
+    this.destructionRewardClaimed = true;
+
+    return {
+      points: this.scoreValue,
+      x: this.destructionX,
+      y: this.destructionY
+    };
+  }
+
+  private captureDestructionPosition(): void {
+    const body = this.body as MatterJS.BodyType | null;
+    if (!body?.position) return;
+
+    this.destructionX = body.position.x;
+    this.destructionY = body.position.y;
   }
 
   /**
@@ -238,6 +286,8 @@ export class Block extends Phaser.Physics.Matter.Image implements IDestructible 
   }
 
   public destroy(fromScene?: boolean): void {
+    this.captureDestructionPosition();
+
     if (this.crackOverlay) {
       this.crackOverlay.destroy();
       this.crackOverlay = null;

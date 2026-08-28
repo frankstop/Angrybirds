@@ -2,6 +2,12 @@ import Phaser from 'phaser';
 import { IDestructible } from '../physics/DamageSystem';
 import { spawnScorePopup } from './Block';
 
+interface DestructionReward {
+  points: number;
+  x: number;
+  y: number;
+}
+
 export type PigType = 'small' | 'medium' | 'helmet';
 
 export interface PigConfig {
@@ -19,6 +25,9 @@ export class Pig extends Phaser.Physics.Matter.Image implements IDestructible {
 
   private isBruised: boolean = false;
   private pigRadius: number;
+  private destructionX: number;
+  private destructionY: number;
+  private destructionRewardClaimed: boolean = false;
 
   constructor(
     world: Phaser.Physics.Matter.World,
@@ -38,23 +47,50 @@ export class Pig extends Phaser.Physics.Matter.Image implements IDestructible {
     const pigStats = stats[pigType];
     const radius = config.radius ?? pigStats.defaultRadius;
 
-    super(world, x, y, `pig_${pigType}`, undefined, {
-      shape: { type: 'circle', radius },
-      friction: config.friction ?? 0.2,
-      restitution: config.restitution ?? 0.3,
-      density: config.density ?? 0.003
-    });
+    super(world, x, y, `pig_${pigType}`);
 
     this.pigType = pigType;
     this.hp = pigStats.hp;
     this.maxHp = pigStats.hp;
     this.scoreValue = pigStats.score;
     this.pigRadius = radius;
+    this.destructionX = x;
+    this.destructionY = y;
 
     this.setDisplaySize(radius * 2, radius * 2);
+    this.setCircle(radius, {
+      friction: config.friction ?? 0.2,
+      restitution: config.restitution ?? 0.3,
+      density: config.density ?? 0.003
+    });
 
     world.scene.add.existing(this);
     (this.body as any).gameObject = this;
+  }
+
+  /**
+   * Returns the score and preserved world position once, without relying on a
+   * Matter body that may already have been removed by Phaser's destroy().
+   */
+  public claimDestructionReward(): DestructionReward | null {
+    if (this.destructionRewardClaimed) return null;
+
+    this.captureDestructionPosition();
+    this.destructionRewardClaimed = true;
+
+    return {
+      points: this.scoreValue,
+      x: this.destructionX,
+      y: this.destructionY
+    };
+  }
+
+  private captureDestructionPosition(): void {
+    const body = this.body as MatterJS.BodyType | null;
+    if (!body?.position) return;
+
+    this.destructionX = body.position.x;
+    this.destructionY = body.position.y;
   }
 
   /**
@@ -150,6 +186,11 @@ export class Pig extends Phaser.Physics.Matter.Image implements IDestructible {
         onComplete: () => p.destroy()
       });
     }
+  }
+
+  public destroy(fromScene?: boolean): void {
+    this.captureDestructionPosition();
+    super.destroy(fromScene);
   }
 }
 

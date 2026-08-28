@@ -23,18 +23,18 @@ export abstract class Bird extends Phaser.Physics.Matter.Image implements IBirdI
     mass: number = 1.0
   ) {
 
-    super(world, x, y, textureKey, undefined, {
-      shape: { type: 'circle', radius },
+    super(world, x, y, textureKey);
+
+    this.baseRadius = radius;
+    this.baseMass = mass;
+    this.setDisplaySize(radius * 2, radius * 2);
+    this.setCircle(radius, {
       friction: 0.05,
       frictionAir: 0.005,
       restitution: 0.45,
       density: 0.002
     });
-
-    this.baseRadius = radius;
-    this.baseMass = mass;
     this.setMass(mass);
-    this.setDisplaySize(radius * 2, radius * 2);
 
     world.scene.add.existing(this);
     (this.body as any).gameObject = this;
@@ -352,14 +352,14 @@ export class EggProjectile extends Phaser.Physics.Matter.Image {
 
   constructor(world: Phaser.Physics.Matter.World, x: number, y: number) {
     ensureBirdTextures(world.scene);
-    super(world, x, y, 'egg_matilda', undefined, {
-      shape: { type: 'circle', radius: 10 },
+    super(world, x, y, 'egg_matilda');
+
+    this.setDisplaySize(20, 24);
+    this.setCircle(10, {
       friction: 0.05,
       restitution: 0.2,
       density: 0.003
     });
-
-    this.setDisplaySize(20, 24);
     world.scene.add.existing(this);
     (this.body as any).gameObject = this;
 
@@ -498,4 +498,3 @@ export function createBird(world: Phaser.Physics.Matter.World, type: string, x: 
       return new RedBird(world, x, y);
   }
 }
-

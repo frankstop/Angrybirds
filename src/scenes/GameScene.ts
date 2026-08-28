@@ -208,6 +208,17 @@ export class GameScene extends Phaser.Scene {
     if (this.currentBird) {
       this.currentBird.update(time, delta);
 
+      // Bird performs its own low-velocity settling check. Resolve the turn as
+      // soon as it reaches SETTLED instead of skipping the flight branch and
+      // leaving the game permanently between birds.
+      if (this.currentBird.birdState === 'SETTLED') {
+        if (!this.isSettling) {
+          this.resolveTurn();
+        }
+        this.cleanDestroyedObjects();
+        return;
+      }
+
       // Camera follow active bird in flight
       if (this.currentBird.birdState === 'AIRBORNE' || this.currentBird.birdState === 'ABILITY_USED') {
         this.cameras.main.startFollow(this.currentBird, false, 0.1, 0.1);
@@ -253,10 +264,14 @@ export class GameScene extends Phaser.Scene {
     for (let i = this.pigs.length - 1; i >= 0; i--) {
       const pig = this.pigs[i];
       if (pig.hp <= 0 || !pig.active) {
-        this.addScore(pig.scoreValue);
-        this.hud.showScorePopup(pig.x, pig.y, pig.scoreValue);
-        SoundManager.playPigPop();
+        const reward = pig.claimDestructionReward();
         this.pigs.splice(i, 1);
+
+        if (reward) {
+          this.addScore(reward.points);
+          this.hud.showScorePopup(reward.x, reward.y, reward.points);
+          SoundManager.playPigPop();
+        }
       }
     }
 
@@ -264,10 +279,13 @@ export class GameScene extends Phaser.Scene {
     for (let i = this.blocks.length - 1; i >= 0; i--) {
       const block = this.blocks[i];
       if (block.hp <= 0 || !block.active) {
-        const scoreVal = block.material === 'tnt' ? 500 : block.material === 'stone' ? 200 : block.material === 'wood' ? 100 : 50;
-        this.addScore(scoreVal);
-        this.hud.showScorePopup(block.x, block.y, scoreVal);
+        const reward = block.claimDestructionReward();
         this.blocks.splice(i, 1);
+
+        if (reward) {
+          this.addScore(reward.points);
+          this.hud.showScorePopup(reward.x, reward.y, reward.points);
+        }
       }
     }
 
